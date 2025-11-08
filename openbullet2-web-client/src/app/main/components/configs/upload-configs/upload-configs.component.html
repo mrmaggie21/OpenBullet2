@@ -1,0 +1,55 @@
+<div class="container-fluid">
+    <div class="row mb-3">
+        <div class="col-12">
+            <span class="text-small">
+                Use esta janela para enviar configurações para o servidor remoto. Isso é útil se você não estiver acessando o OpenBullet 2 da mesma máquina.
+                Se você estiver executando o OpenBullet 2 localmente, também pode copiar as configurações para a pasta <i>UserData/Configs</i> e então selecionar a opção <i>Arquivo > Recarregar todos</i>
+                para carregá-las.
+            </span>
+        </div>
+    </div>
+    <div class="row my-3">
+        <div class="col-12">
+            <p-card>
+                <h5 class="color-accent-light">
+                    <fa-icon [icon]="faInfo" [fixedWidth]="true"></fa-icon>
+                    Informação
+                </h5>
+                <span class="text-small">
+                    Configurações do OpenBullet 1 (com formato .loli) também são suportadas!
+                </span>
+            </p-card>
+        </div>
+    </div>
+    <div class="row">
+        <div class="col-12">
+            <!-- TODO: Add drag and drop area -->
+            <p-fileUpload 
+                #fileUpload
+                name="Upload wordlist file"
+                [customUpload]="true"
+                [auto]="true"
+                (uploadHandler)="selectedFiles = $event.files"
+                [multiple]="true"
+                (onError)="uploadError($event)"
+                accept=".opk,.loli"
+                [maxFileSize]="50 * 1000 * 1000">
+            </p-fileUpload>
+        </div>
+    </div>
+    <div *ngIf="isUploading" class="row my-2">
+        <div class="col-12">
+            <p-progressBar mode="indeterminate"></p-progressBar>
+        </div>
+    </div>
+    <div class="row mt-4 mb-2">
+        <div class="col-12">
+            <button
+                class="button button-accent float-right" 
+                [disabled]="!canUpload()"
+                (click)="upload()">
+                Enviar
+            </button>
+        </div>
+    </div>
+</div>

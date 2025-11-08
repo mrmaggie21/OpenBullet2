@@ -1,0 +1,775 @@
+<div *ngIf="options === null || proxyGroups === null || wordlistTypes.length == 0">
+    <h1>
+        <fa-icon [icon]="faBolt" [fixedWidth]="true"></fa-icon>
+        {{ mode | titlecase }} Multi Run Job
+    </h1>
+    <h6 class="color-inactive">
+        Um <b>Job de Múltiplas Execuções</b> permitirá que você execute uma configuração usando dados de entrada
+        como listas de palavras ou combinações de letras.
+    </h6>
+    <app-spinner [fullWidth]="true" />
+</div>
+
+<div *ngIf="options !== null && proxyGroups !== null && wordlistTypes.length > 0"
+    class="container-fluid no-paddings">
+    <div class="row">
+        <div class="col-8 pl-0">
+            <h1>
+                <fa-icon [icon]="faBolt" [fixedWidth]="true"></fa-icon>
+                {{ mode | titlecase }} Multi Run Job
+            </h1>
+            <h6 class="color-inactive">
+                Um <b>Job de Múltiplas Execuções</b> permitirá que você execute uma configuração usando dados de entrada
+                como listas de palavras ou combinações de letras.
+            </h6>
+        </div>
+        <div class="col-4 pr-0 text-right">
+            <app-docs-button path="jobs/multi-run-job/creation" class="mt-2 mr-1" />
+            <button class="button button-accent mt-2"
+                pTooltip="Criando... por favor aguarde"
+                tooltipPosition="bottom"
+                [tooltipDisabled]="!isLoading"
+                [disabled]="!canAccept()"
+                (click)="accept()">
+                <fa-icon [icon]="isLoading ? faRotateRight : faSave"
+                    class="d-inline-block mr-1"
+                    [ngClass]="{ 'spin': isLoading }"
+                    [fixedWidth]="true"></fa-icon>
+                <span *ngIf="!isLoading">{{ mode | titlecase }} Job</span>
+            </button>
+        </div>
+    </div>
+    <div class="row mt-4 mb-2">
+        <div class="col-6">
+            <div class="mb-1">
+                <span class="text-small">Nome</span>
+            </div>
+            <app-input-text key="jobName" class="input-small"
+                [style]="{ 'min-width': '300px' }"
+                (touched)="touched = true" ngDefaultControl
+                (validityChange)="onValidityChange($event)"
+                [(ngModel)]="options.name"
+                placeholder="Meu job de múltiplas execuções" />
+            <div class="mt-3 mb-2">
+                <div class="d-flex flex-row">
+                    <div class="d-flex align-items-center mr-2">
+                        <p-radioButton name="startCondition"
+                            [value]="StartConditionMode.Relative"
+                            [ngModel]="startConditionMode"
+                            (ngModelChange)="onStartConditionModeChange($event)"
+                            inputId="relative"></p-radioButton>
+                        <label for="relative" class="ml-2 text-small">Iniciar em...</label>
+                    </div>
+                    <div class="d-flex align-items-center">
+                        <p-radioButton name="startCondition"
+                            [value]="StartConditionMode.Absolute"
+                            [ngModel]="startConditionMode"
+                            (ngModelChange)="onStartConditionModeChange($event)"
+                            inputId="absolute"></p-radioButton>
+                        <label for="absolute" class="ml-2 text-small">Iniciar às...</label>
+                    </div>
+                </div>
+            </div>
+            <span class="input-small"
+                *ngIf="startConditionMode === StartConditionMode.Relative">
+                <app-input-time-span [small]="true"
+                    key="startAfter"
+                    (touched)="touched = true" ngDefaultControl
+                    (validityChange)="onValidityChange($event)"
+                    [timeSpan]="startAfter"
+                    (timeSpanChange)="onStartAfterChange($event)"
+                 />
+            </span>
+            <span class="input-small"
+                *ngIf="startConditionMode === StartConditionMode.Absolute">
+                <p-calendar
+                    [ngModel]="startAt"
+                    (ngModelChange)="onStartAtChange($event)"
+                    [showTime]="true"
+                    appendTo="body"
+                    [showSeconds]="true">
+                </p-calendar>
+            </span>
+            <div class="mt-2 mb-1">
+                <span class="text-small">Bots</span>
+            </div>
+            <app-input-number key="bots" class="input-small"
+                (touched)="touched = true" ngDefaultControl
+                (validityChange)="onValidityChange($event)"
+                [(ngModel)]="options.bots" [min]="1"
+                [max]="botLimit"
+                placeholder="10" />
+            <div class="mt-3 mb-1">
+                <span class="title-small">CONFIG <sup>*</sup></span>
+            </div>
+            <div class="mb-1">
+                <span class="text-small mr-2"
+                    *ngIf="selectedConfigInfo === null">
+                    Nenhuma configuração selecionada
+                </span>
+                <div class="config-info" *ngIf="selectedConfigInfo !== null">
+                    <img class="config-icon d-block my-2" 
+                        [src]="'data:image/png;base64,' + selectedConfigInfo.base64Image" />
+                    <div class="config-info-text-wrapper">
+                        <span class="config-info-name">
+                            {{ selectedConfigInfo.name }}
+                        </span>
+                        <span class="config-info-author">
+                            por {{ selectedConfigInfo.author }}
+                        </span>
+                    </div>
+                </div>
+                <button class="button button-secondary mt-2"
+                    (click)="openSelectConfigModal()">
+                    <fa-icon [icon]="faGears" [fixedWidth]="true"></fa-icon>
+                    Selecionar Configuração
+                </button>
+            </div>
+            <div class="mt-3 mb-1">
+                <span class="title-small">PROXY SETTINGS</span>
+            </div>
+            <div class="container-fluid">
+                <div class="row">
+                    <div class="col-6 pr-1">
+                        <div class="mb-1">
+                            <span class="text-small">Modo de proxy</span>
+                            <span class="text-small" *ngIf="selectedConfigInfo !== null">
+                                (padrão da configuração é {{selectedConfigInfo.needsProxies ? 'Ligado' : 'Desligado'}})
+                            </span>
+                        </div>
+                        <app-input-dropdown key="proxyMode"
+                            itemClass="input-small" optionClass="input-small"
+                            (touched)="touched = true" ngDefaultControl
+                            [displayFunction]="jobProxyModeDisplayFunction"
+                            [options]="jobProxyModes"
+                            [(ngModel)]="options.proxyMode" />
+                    </div>
+                    <div class="col-6 pl-1">
+                        <div class="mb-1">
+                            <span class="text-small">Quando não houver mais proxies válidos...</span>
+                        </div>
+                        <app-input-dropdown key="noValidProxyBehaviour"
+                            itemClass="input-small" optionClass="input-small"
+                            (touched)="touched = true" ngDefaultControl
+                            [displayFunction]="noValidProxyBehaviourDisplayFunction"
+                            [options]="noValidProxyBehaviours"
+                            [(ngModel)]="options.noValidProxyBehaviour" />
+                    </div>
+                </div>
+                <div class="row my-3">
+                    <div class="col-12">
+                        <p-checkbox class="text-small"
+                            (onChange)="touched = true" ngDefaultControl 
+                            [(ngModel)]="options.shuffleProxies"
+                            [binary]="true" inputId="shuffleProxies"
+                            label="Embaralhar proxies" />
+                    </div>
+                </div>
+                <div class="row my-3">
+                    <div class="col-12">
+                        <p-checkbox class="text-small"
+                            (onChange)="touched = true" ngDefaultControl 
+                            pTooltip="Quando habilitado, proxies nunca são banidos. Use isso para proxies rotativos"
+                            [(ngModel)]="options.neverBanProxies"
+                            [binary]="true" inputId="neverBanProxies"
+                            label="Nunca banir proxies" />
+                    </div>
+                </div>
+                <div class="row my-3">
+                    <div class="col-12">
+                        <p-checkbox class="text-small"
+                            (onChange)="touched = true" ngDefaultControl 
+                            pTooltip="Quando habilitado, proxies podem ser usados por múltiplos bots ao mesmo tempo. Use isso para proxies rotativos"
+                            [(ngModel)]="options.concurrentProxyMode"
+                            [binary]="true" inputId="concurrentProxyMode"
+                            label="Modo de proxy concorrente" />
+                    </div>
+                </div>
+                <div class="row my-3">
+                    <div class="col-6 pr-1">
+                        <div class="mb-1">
+                            <span class="text-small">
+                                Recarregar proxies das fontes a cada...
+                            </span>
+                        </div>
+                        <app-input-number key="periodicReloadIntervalSeconds" class="input-small"
+                            (touched)="touched = true" ngDefaultControl
+                            pTooltip="Em segundos, 0 para desabilitar"
+                            (validityChange)="onValidityChange($event)"
+                            [(ngModel)]="options.periodicReloadIntervalSeconds" [min]="0"
+                            placeholder="0" />
+                    </div>
+                    <div class="col-6 pl-1">
+                        <div class="mb-1">
+                            <span class="text-small">
+                                Proxies serão banidos por...
+                            </span>
+                        </div>
+                        <app-input-number key="proxyBanTimeSeconds" class="input-small"
+                            (touched)="touched = true" ngDefaultControl
+                            pTooltip="Em segundos, 0 para banir proxies até serem recarregados"
+                            (validityChange)="onValidityChange($event)"
+                            [(ngModel)]="options.proxyBanTimeSeconds" [min]="0"
+                            placeholder="0" />
+                    </div>
+                </div>
+            </div>
+            <div class="mt-3 mb-1">
+                <span class="title-small">PROXY SOURCES</span>
+            </div>
+            <div class="mt-2 mb-1">
+                <button class="button button-secondary"
+                    (click)="addGroupProxySource()">
+                    <fa-icon [icon]="faPlus" [fixedWidth]="true"></fa-icon>
+                    Group
+                </button>
+                <button class="button button-secondary ml-2"
+                    (click)="addFileProxySource()">
+                    <fa-icon [icon]="faPlus" [fixedWidth]="true"></fa-icon>
+                    File
+                </button>
+                <button class="button button-secondary ml-2"
+                    (click)="addRemoteProxySource()">
+                    <fa-icon [icon]="faPlus" [fixedWidth]="true"></fa-icon>
+                    Remote
+                </button>
+            </div>
+            <div *ngFor="let proxySource of options.proxySources">
+                <div *ngIf="proxySource._polyTypeName === ProxySourceType.Group">
+                    <span class="text-small font-weight-bold">Group</span>
+                    <div class="d-flex flex-row mt-1 mb-2">
+                        <p-dropdown
+                            class="w-100"
+                            optionLabel="name"
+                            optionValue="id"
+                            (onChange)="touched = true"
+                            [options]="proxyGroups"
+                            [(ngModel)]="proxySource.groupId">
+                            <ng-template let-item pTemplate="selectedItem">
+                                <span class="input-small">{{item.name}}</span>
+                            </ng-template>
+                            <ng-template let-item pTemplate="item">
+                                <span class="input-small">{{item.name}}</span>
+                            </ng-template>
+                        </p-dropdown>
+                        <button class="button button-small button-transparent ml-2"
+                            (click)="removeProxySource(proxySource)">
+                            <fa-icon class="color-bad" [icon]="faX" [fixedWidth]="true"></fa-icon>
+                        </button>
+                    </div>
+                </div>
+                <div *ngIf="proxySource._polyTypeName === ProxySourceType.File">
+                    <span class="text-small font-weight-bold">File</span>
+                    <div class="d-flex flex-row mt-1 mb-2">
+                        <app-input-text key="proxySourceFileName"
+                            class="input-small w-100 mr-2"
+                            [style]="{ 'min-width': '300px' }"
+                            (touched)="touched = true" ngDefaultControl
+                            (validityChange)="onValidityChange($event)"
+                            (blur)="proxySource.fileName = formatFilePath(proxySource.fileName)"
+                            [(ngModel)]="proxySource.fileName" regex="^.+$"
+                            placeholder="proxies.txt" />
+                        <app-input-dropdown key="proxySourceDefaultType"
+                            itemClass="input-small" optionClass="input-small"
+                            (touched)="touched = true" ngDefaultControl
+                            [options]="proxyTypes"
+                            [(ngModel)]="proxySource.defaultType" />
+                        <button class="button button-small button-transparent ml-2"
+                            (click)="removeProxySource(proxySource)">
+                            <fa-icon class="color-bad" [icon]="faX" [fixedWidth]="true"></fa-icon>
+                        </button>
+                    </div>
+                </div>
+                <div *ngIf="proxySource._polyTypeName === ProxySourceType.Remote">
+                    <span class="text-small font-weight-bold">Remote</span>
+                    <div class="d-flex flex-row mt-1 mb-2">
+                        <app-input-text key="proxySourceUrl"
+                            class="input-small w-100 mr-2"
+                            [style]="{ 'min-width': '300px' }"
+                            (touched)="touched = true" ngDefaultControl
+                            (validityChange)="onValidityChange($event)"
+                            [(ngModel)]="proxySource.url" regex="^.+$"
+                            placeholder="https://example.com/proxies" />
+                        <app-input-dropdown key="proxySourceDefaultType"
+                            itemClass="input-small" optionClass="input-small"
+                            (touched)="touched = true" ngDefaultControl
+                            [options]="proxyTypes"
+                            [(ngModel)]="proxySource.defaultType" />
+                        <button class="button button-small button-transparent ml-2"
+                            (click)="removeProxySource(proxySource)">
+                            <fa-icon class="color-bad" [icon]="faX" [fixedWidth]="true"></fa-icon>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6">
+            <div class="mt-3 mb-1">
+                <span class="title-small">DATA POOL</span>
+            </div>
+            <div class="mt-3 mb-1">
+                <div class="d-flex flex-row">
+                    <div class="d-flex align-items-center mr-2">
+                        <p-radioButton name="dataPool"
+                            [value]="DataPoolType.Wordlist"
+                            [ngModel]="dataPoolType"
+                            (ngModelChange)="onDataPoolTypeChange($event)"
+                            inputId="wordlist"></p-radioButton>
+                        <label for="wordlist" class="ml-2 text-small">Lista de palavras</label>
+                    </div>
+                    <div class="d-flex align-items-center mr-2">
+                        <p-radioButton name="dataPool"
+                            [value]="DataPoolType.File"
+                            [ngModel]="dataPoolType"
+                            (ngModelChange)="onDataPoolTypeChange($event)"
+                            inputId="file"></p-radioButton>
+                        <label for="file" class="ml-2 text-small">Arquivo</label>
+                    </div>
+                    <div class="d-flex align-items-center mr-2">
+                        <p-radioButton name="dataPool"
+                            [value]="DataPoolType.Range"
+                            [ngModel]="dataPoolType"
+                            (ngModelChange)="onDataPoolTypeChange($event)"
+                            inputId="range"></p-radioButton>
+                        <label for="range" class="ml-2 text-small">Intervalo</label>
+                    </div>
+                    <div class="d-flex align-items-center mr-2">
+                        <p-radioButton name="dataPool"
+                            [value]="DataPoolType.Combinations"
+                            [ngModel]="dataPoolType"
+                            (ngModelChange)="onDataPoolTypeChange($event)"
+                            inputId="combinations"></p-radioButton>
+                        <label for="combinations" class="ml-2 text-small">Combinações</label>
+                    </div>
+                    <div class="d-flex align-items-center">
+                        <p-radioButton name="dataPool"
+                            [value]="DataPoolType.Infinite"
+                            [ngModel]="dataPoolType"
+                            (ngModelChange)="onDataPoolTypeChange($event)"
+                            inputId="infinite"></p-radioButton>
+                        <label for="infinite" class="ml-2 text-small">Infinito</label>
+                    </div>
+                </div>
+            </div>
+            <div *ngIf="dataPoolType === DataPoolType.Wordlist">
+                <div class="mb-1">
+                    <div class="d-flex flex-row">
+                        <div class="wordlist-icon">
+                            <fa-icon [icon]="faFileLines" [fixedWidth]="true"></fa-icon>
+                        </div>
+                        <div class="mt-2" *ngIf="selectedWordlist !== null">
+                            <span class="font-weight-bold d-block">
+                                {{ selectedWordlist.name }}
+                            </span>
+                            <span class="text-small d-block">
+                                {{ selectedWordlist.lineCount }} linhas
+                            </span>
+                        </div>
+                        <div class="mt-2" *ngIf="selectedWordlist === null">
+                            <span class="font-weight-bold color-inactive d-block">
+                                Nenhuma lista de palavras selecionada
+                            </span>
+                            <span class="text-small color-inactive d-block">
+                                (clique no botão abaixo para selecionar uma)
+                            </span>
+                        </div>
+                    </div>
+                    <button class="button button-secondary mt-2"
+                        (click)="openSelectWordlistModal()">
+                        <fa-icon [icon]="faFileLines" [fixedWidth]="true"></fa-icon>
+                        Selecionar Lista de Palavras
+                    </button>
+                    <button class="button button-secondary mt-2 ml-2"
+                        pTooltip="Adicionar uma lista de palavras do disco local (use esta opção se o arquivo estiver na mesma máquina que o OpenBullet)"
+                        tooltipPosition="bottom"
+                        (click)="openAddWordlistModal()">
+                        <fa-icon [icon]="faPlus" [fixedWidth]="true"></fa-icon>
+                        Adicionar de arquivo local
+                    </button>
+                    <button class="button button-secondary mt-2 ml-2"
+                        pTooltip="Enviar uma lista de palavras (use esta opção se você estiver hospedando o OpenBullet em um servidor remoto, mas seu arquivo estiver em sua máquina local)"
+                        tooltipPosition="bottom"
+                        (click)="openUploadWordlistModal()">
+                        <fa-icon [icon]="faPlus" [fixedWidth]="true"></fa-icon>
+                        Enviar
+                    </button>
+                </div>
+            </div>
+            <div *ngIf="dataPoolType === DataPoolType.File">
+                <span class="text-small color-inactive mb-2">
+                    O pool de dados <b>arquivo</b> lerá dados de um arquivo no disco
+                    onde o OpenBullet está sendo executado. Se sua instância do OpenBullet
+                    estiver hospedada em um servidor remoto, certifique-se de que o arquivo está
+                    no sistema de arquivos do servidor, não em sua máquina local.
+                </span>
+                <div class="mb-1">
+                    <span class="text-small">Caminho para o arquivo no disco</span>
+                </div>
+                <app-input-text key="filePath"
+                    class="input-small w-100"
+                    [style]="{ 'min-width': '300px' }"
+                    (touched)="touched = true" ngDefaultControl
+                    (validityChange)="onValidityChange($event)"
+                    (blur)="dataPoolFileName = formatFilePath(dataPoolFileName)"
+                    [(ngModel)]="dataPoolFileName"
+                    placeholder="/path/to/my/file.txt" />
+                <div class="mt-2 mb-1">
+                    <span class="text-small">Tipo de Lista de Palavras</span>
+                </div>
+                <app-input-dropdown key="fileWordlistType"
+                    itemClass="input-small" optionClass="input-small"
+                    (touched)="touched = true" ngDefaultControl
+                    [options]="wordlistTypes"
+                    [(ngModel)]="dataPoolWordlistType" />
+            </div>
+            <div *ngIf="dataPoolType === DataPoolType.Range">
+                <span class="text-small color-inactive mb-2">
+                    O pool de dados <b>intervalo</b> gerará uma determinada quantidade de números
+                    a partir do número inicial fornecido, no passo fornecido.
+                    Por exemplo, se você especificar um número inicial de <code>1</code>,
+                    uma quantidade de <code>4</code> e um passo de <code>3</code>,
+                    ele gerará estes números:
+                    <code>1</code>, <code>4</code>, <code>7</code>, <code>10</code>.
+                </span>
+                <div class="container-fluid">
+                    <div class="row mt-2">
+                        <div class="col align-self-stretch pl-0">
+                            <div class="mb-1">
+                                <span class="text-small">Início</span>
+                            </div>
+                            <app-input-number key="rangeStart" class="input-small w-100"
+                                (touched)="touched = true" ngDefaultControl
+                                (validityChange)="onValidityChange($event)"
+                                [(ngModel)]="dataPoolRangeStart"
+                                [integer]="true"
+                                placeholder="0" />
+                        </div>
+                        <div class="col align-self-stretch pl-2">
+                            <div class="mb-1">
+                                <span class="text-small">Quantidade</span>
+                            </div>
+                            <app-input-number key="rangeAmount" class="input-small w-100"
+                                (touched)="touched = true" ngDefaultControl
+                                (validityChange)="onValidityChange($event)"
+                                [(ngModel)]="dataPoolRangeAmount" [min]="1"
+                                [integer]="true"
+                                placeholder="100" />
+                        </div>
+                        <div class="col align-self-stretch pl-2">
+                            <div class="mb-1">
+                                <span class="text-small">Passo</span>
+                            </div>
+                            <app-input-number key="rangeStep" class="input-small w-100"
+                                (touched)="touched = true" ngDefaultControl
+                                (validityChange)="onValidityChange($event)"
+                                [(ngModel)]="dataPoolRangeStep" [min]="1"
+                                [integer]="true"
+                                placeholder="1" />
+                        </div>
+                        <div class="col col-auto pl-2">
+                            <div class="mb-1">
+                                <span class="text-small">&nbsp;</span>
+                            </div>
+                            <p-checkbox class="text-small"
+                                (onChange)="touched = true" ngDefaultControl 
+                                [(ngModel)]="dataPoolRangePad"
+                                [binary]="true" inputId="rangePad"
+                                label="Preenchimento" />
+                        </div>
+                    </div>
+                </div>
+                <span class="text-small color-inactive mt-2 d-block">
+                    Saída: {{ calcRange() }}
+                </span>
+                <div class="mt-2 mb-1">
+                    <span class="text-small">Tipo de Lista de Palavras</span>
+                </div>
+                <app-input-dropdown key="rangeWordlistType"
+                    itemClass="input-small" optionClass="input-small"
+                    (touched)="touched = true" ngDefaultControl
+                    [options]="wordlistTypes"
+                    [(ngModel)]="dataPoolWordlistType" />
+            </div>
+            <div *ngIf="dataPoolType === DataPoolType.Combinations">
+                <span class="text-small color-inactive mb-2">
+                    O pool de dados <b>combinações</b> gerará todas as combinações possíveis
+                    dos caracteres que você especificar, com o comprimento que você especificar.
+                    Por exemplo, se você especificar um conjunto de caracteres como
+                    <code>012</code> com comprimento <code>2</code>, ele gerará
+                    estas combinações:
+                    <code>00</code>, <code>01</code>, <code>02</code>,
+                    <code>10</code>, <code>11</code>, <code>12</code>,
+                    <code>20</code>, <code>21</code>, <code>22</code>.
+                </span>
+                <div class="container-fluid">
+                    <div class="row mt-2">
+                        <div class="col align-self-stretch pl-0">
+                            <div class="mb-1">
+                                <span class="text-small">Caracteres permitidos</span>
+                            </div>
+                            <app-input-text key="combinationsCharSet"
+                                class="input-small w-100"
+                                [style]="{ 'min-width': '300px' }"
+                                (touched)="touched = true" ngDefaultControl
+                                (validityChange)="onValidityChange($event)"
+                                [(ngModel)]="dataPoolCombinationsCharSet" regex="^.+$"
+                                placeholder="abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789" />
+                        </div>
+                        <div class="col col-auto pl-2">
+                            <div class="mb-1">
+                                <span class="text-small">Comprimento</span>
+                            </div>
+                            <app-input-number key="combinationsLength" class="input-small"
+                                (touched)="touched = true" ngDefaultControl
+                                (validityChange)="onValidityChange($event)"
+                                [(ngModel)]="dataPoolCombinationsLength" [min]="1"
+                                placeholder="4" />
+                        </div>
+                    </div>
+                </div>
+                <span class="text-small color-inactive mt-2 d-block">
+                    Total de combinações:
+                    {{ dataPoolCombinationsCharSet.length }}<sup>{{ dataPoolCombinationsLength }}</sup>
+                    = {{ calcCombinations() | number : '1.0-0' }}.
+                    A uma velocidade de 1000 verificações/minuto (CPM), isso levará
+                    {{ calcCombinationsTime(1000) | timespan }}.
+                </span>
+                <div class="mt-2 mb-1">
+                    <span class="text-small">Tipo de Lista de Palavras</span>
+                </div>
+                <app-input-dropdown key="combinationsWordlistType"
+                    itemClass="input-small" optionClass="input-small"
+                    (touched)="touched = true" ngDefaultControl
+                    [options]="wordlistTypes"
+                    [(ngModel)]="dataPoolWordlistType" />
+            </div>
+            <div *ngIf="dataPoolType === DataPoolType.Infinite">
+                <span class="text-small color-inactive">
+                    O pool de dados <b>infinito</b> fornece um fluxo infinito de linhas de dados vazias.
+                    Use isso se você quiser executar uma configuração para sempre, até você manualmente
+                    pará-la, sem nenhum dado de entrada.
+                </span>
+            </div>
+            <div class="mt-2 mb-1">
+                <span class="text-small">Pular esta quantidade de linhas do início</span>
+            </div>
+            <app-input-number key="skip" class="input-small"
+                (touched)="touched = true" ngDefaultControl
+                (validityChange)="onValidityChange($event)"
+                [(ngModel)]="options.skip" [min]="0"
+                placeholder="0" />
+            <div class="mt-3 mb-1">
+                <p-checkbox class="text-small"
+                    (onChange)="touched = true" ngDefaultControl 
+                    [(ngModel)]="options.markAsToCheckOnAbort"
+                    [binary]="true" inputId="markAsToCheckOnAbort"
+                    label="Marcar dados como 'PARA VERIFICAR' ao abortar o job" />
+            </div>
+            <div class="mt-3 mb-1">
+                <span class="title-small">HIT OUTPUTS</span>
+            </div>
+            <div class="mt-2 mb-1">
+                <button class="button button-secondary"
+                    (click)="addDatabaseHitOutput()">
+                    <fa-icon [icon]="faPlus" [fixedWidth]="true"></fa-icon>
+                    Database
+                </button>
+                <button class="button button-secondary ml-2"
+                    (click)="addFileSystemHitOutput()">
+                    <fa-icon [icon]="faPlus" [fixedWidth]="true"></fa-icon>
+                    File system
+                </button>
+                <button class="button button-secondary ml-2"
+                    (click)="addDiscordWebhookHitOutput()">
+                    <fa-icon [icon]="faPlus" [fixedWidth]="true"></fa-icon>
+                    Discord
+                </button>
+                <button class="button button-secondary ml-2"
+                    (click)="addTelegramBotHitOutput()">
+                    <fa-icon [icon]="faPlus" [fixedWidth]="true"></fa-icon>
+                    Telegram
+                </button>
+                <button class="button button-secondary ml-2"
+                    (click)="addCustomWebhookHitOutput()">
+                    <fa-icon [icon]="faPlus" [fixedWidth]="true"></fa-icon>
+                    Webhook personalizado
+                </button>
+            </div>
+            <div *ngFor="let hitOutput of options.hitOutputs">
+                <div *ngIf="hitOutput._polyTypeName === HitOutputType.Database">
+                    <span class="text-small font-weight-bold">Banco de dados</span>
+                    <div class="d-flex flex-row mt-1 mb-2">
+                        <span class="text-small w-100 align-self-center">
+                            Nada para configurar
+                        </span>
+                        <button class="button button-small button-transparent ml-2"
+                            (click)="removeHitOutput(hitOutput)">
+                            <fa-icon class="color-bad" [icon]="faX" [fixedWidth]="true"></fa-icon>
+                        </button>
+                    </div>
+                </div>
+                <div *ngIf="hitOutput._polyTypeName === HitOutputType.FileSystem">
+                    <span class="text-small font-weight-bold">Sistema de arquivos</span>
+                    <div class="d-flex flex-row mt-1 mb-2">
+                        <span class="text-small mr-1 align-self-center">
+                            Pasta
+                        </span>
+                        <app-input-text key="hitOutputBaseDir"
+                            class="input-small w-100"
+                            [style]="{ 'min-width': '300px' }"
+                            (touched)="touched = true" ngDefaultControl
+                            (validityChange)="onValidityChange($event)"
+                            [(ngModel)]="hitOutput.baseDir" regex="^.+$"
+                            placeholder="proxies.txt" />
+                        <button class="button button-small button-transparent ml-2"
+                            (click)="removeHitOutput(hitOutput)">
+                            <fa-icon class="color-bad" [icon]="faX" [fixedWidth]="true"></fa-icon>
+                        </button>
+                    </div>
+                </div>
+                <div *ngIf="hitOutput._polyTypeName === HitOutputType.DiscordWebhook">
+                    <span class="text-small font-weight-bold">Discord</span>
+                    <div class="d-flex flex-row mt-1 mb-2">
+                        <button class="button button-secondary mr-auto"
+                            (click)="openEditDiscordWebhookHitOutputModal(hitOutput)">
+                            Configurar
+                        </button>
+                        <button class="button button-small button-transparent ml-2"
+                            (click)="removeHitOutput(hitOutput)">
+                            <fa-icon class="color-bad" [icon]="faX" [fixedWidth]="true"></fa-icon>
+                        </button>
+                    </div>
+                </div>
+                <div *ngIf="hitOutput._polyTypeName === HitOutputType.TelegramBot">
+                    <span class="text-small font-weight-bold">Telegram</span>
+                    <div class="d-flex flex-row mt-1 mb-2">
+                        <button class="button button-secondary mr-auto"
+                            (click)="openEditTelegramBotHitOutputModal(hitOutput)">
+                            Configurar
+                        </button>
+                        <button class="button button-small button-transparent ml-2"
+                            (click)="removeHitOutput(hitOutput)">
+                            <fa-icon class="color-bad" [icon]="faX" [fixedWidth]="true"></fa-icon>
+                        </button>
+                    </div>
+                </div>
+                <div *ngIf="hitOutput._polyTypeName === HitOutputType.CustomWebhook">
+                    <span class="text-small font-weight-bold">Webhook personalizado</span>
+                    <div class="d-flex flex-row mt-1 mb-2">
+                        <button class="button button-secondary mr-auto"
+                            (click)="openEditCustomWebhookHitOutputModal(hitOutput)">
+                            Configurar
+                        </button>
+                        <button class="button button-small button-transparent ml-2"
+                            (click)="removeHitOutput(hitOutput)">
+                            <fa-icon class="color-bad" [icon]="faX" [fixedWidth]="true"></fa-icon>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<p-dialog 
+    header="Selecionar configuração" 
+    [(visible)]="selectConfigModalVisible" 
+    [modal]="true" 
+    [style]="{ width: '80vw' }"
+    [dismissableMask]="true"
+    [closeOnEscape]="true"
+    [draggable]="false"
+    [resizable]="false">
+    <app-select-config
+        #selectConfigComponent
+        (confirm)="selectConfig($event)" />
+</p-dialog>
+
+<p-dialog
+    header="Selecionar lista de palavras" 
+    [(visible)]="selectWordlistModalVisible"
+    [modal]="true"
+    [style]="{ width: '80vw' }"
+    [dismissableMask]="true"
+    [closeOnEscape]="true"
+    [draggable]="false"
+    [resizable]="false">
+    <app-select-wordlist
+        #selectWordlistComponent
+        (confirm)="selectWordlist($event)" />
+</p-dialog>
+
+<p-dialog 
+    #uploadWordlistModal
+    header="Enviar uma lista de palavras"
+    [(visible)]="uploadWordlistModalVisible" 
+    [modal]="true" 
+    [style]="{ width: '50vw' }" 
+    [dismissableMask]="true"
+    [closeOnEscape]="true"
+    [draggable]="false" 
+    [resizable]="false">
+    <app-upload-wordlist
+        #uploadWordlistComponent
+        [wordlistTypes]="wordlistTypes"
+        (confirm)="createWordlist($event)" />
+</p-dialog>
+
+<p-dialog 
+    #addWordlistModal
+    header="Adicionar uma lista de palavras"
+    [(visible)]="addWordlistModalVisible" 
+    [modal]="true" 
+    [style]="{ width: '50vw' }" 
+    [dismissableMask]="true"
+    [closeOnEscape]="true"
+    [draggable]="false" 
+    [resizable]="false">
+    <app-add-wordlist
+        #addWordlistComponent
+        [wordlistTypes]="wordlistTypes"
+        (confirm)="createWordlist($event)" />
+</p-dialog>
+
+
+<p-dialog 
+    header="Configurar saída de hit do Discord" 
+    [(visible)]="configureDiscordWebhookHitOutputModalVisible" 
+    [modal]="true" 
+    [style]="{ width: '25vw' }"
+    [dismissableMask]="true"
+    [closeOnEscape]="true"
+    [draggable]="false"
+    [resizable]="false">
+    <app-configure-discord
+        #configureDiscordComponent
+        (confirm)="updateDiscordWebhookHitOutput()" />
+</p-dialog>
+
+<p-dialog 
+    header="Configurar saída de hit do Telegram" 
+    [(visible)]="configureTelegramBotHitOutputModalVisible" 
+    [modal]="true" 
+    [style]="{ width: '25vw' }"
+    [dismissableMask]="true"
+    [closeOnEscape]="true"
+    [draggable]="false"
+    [resizable]="false">
+    <app-configure-telegram
+        #configureTelegramComponent
+        (confirm)="updateTelegramBotHitOutput()" />
+</p-dialog>
+
+<p-dialog 
+    header="Configurar saída de hit personalizada" 
+    [(visible)]="configureCustomWebhookHitOutputModalVisible" 
+    [modal]="true" 
+    [style]="{ width: '25vw' }"
+    [dismissableMask]="true"
+    [closeOnEscape]="true"
+    [draggable]="false"
+    [resizable]="false">
+    <app-configure-custom-webhook
+        #configureCustomWebhookComponent
+        (confirm)="updateCustomWebhookHitOutput()" />
+</p-dialog>
